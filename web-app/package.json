@@ -1,0 +1,16 @@
+{
+  "name": "lms-submissions-web",
+  "version": "1.0.0",
+  "description": "Creative exam - web CRUD application for submissions in an LMS (Node.js, Express, PostgreSQL)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "pg": "^8.13.0"
+  }
+}

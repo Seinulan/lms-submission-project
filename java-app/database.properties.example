@@ -1,0 +1,6 @@
+postgres.url=jdbc:postgresql://localhost:5432/lms
+postgres.user=postgres
+postgres.password=your_password
+
+mongodb.uri=mongodb://localhost:27017/?serverSelectionTimeoutMS=5000
+mongodb.database=lms

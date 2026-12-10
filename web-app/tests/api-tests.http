@@ -1,0 +1,378 @@
+@baseUrl = http://localhost:3000
+
+### 1. Get all submissions
+GET {{baseUrl}}/api/submissions
+
+> {%
+    client.test("Status is 200", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+    });
+    client.test("Response is a list", function () {
+        client.assert(Array.isArray(response.body), "Expected an array");
+    });
+    client.test("Every item has all fields", function () {
+        const fields = ["id", "student_name", "assignment_title", "content", "submitted_at", "status", "grade"];
+        const ok = response.body.every(function (s) {
+            return fields.every(function (f) { return f in s; });
+        });
+        client.assert(ok, "Some item is missing a field");
+    });
+%}
+
+### 2. Filter by status GRADED
+GET {{baseUrl}}/api/submissions?status=GRADED
+
+> {%
+    client.test("Status is 200", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+    });
+    client.test("Only graded submissions", function () {
+        const ok = response.body.every(function (s) { return s.status === "GRADED" && s.grade !== null; });
+        client.assert(ok, "Found a submission that is not graded");
+    });
+%}
+
+### 3. Filter with an unknown status
+GET {{baseUrl}}/api/submissions?status=LATE
+
+> {%
+    client.test("Status is 400", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+    });
+%}
+
+### 4. Create a submission
+POST {{baseUrl}}/api/submissions
+Content-Type: application/json
+
+{
+  "student_name": "  HTTP Client Student ",
+  "assignment_title": "Creative Exam",
+  "content": "https://github.com/student/lms-project"
+}
+
+> {%
+    client.test("Status is 201", function () {
+        client.assert(response.status === 201, "Expected 201, got " + response.status);
+    });
+    client.test("A new id is returned", function () {
+        client.assert(Number.isInteger(response.body.id), "id is missing");
+    });
+    client.test("Name is trimmed", function () {
+        client.assert(response.body.student_name === "HTTP Client Student", "Got: " + response.body.student_name);
+    });
+    client.test("New submission is SUBMITTED without a grade", function () {
+        client.assert(response.body.status === "SUBMITTED" && response.body.grade === null, "Wrong status or grade");
+    });
+    client.test("Submission date is set", function () {
+        client.assert(!isNaN(Date.parse(response.body.submitted_at)), "submitted_at is not a date");
+    });
+    client.global.set("newId", response.body.id);
+%}
+
+### 5. Get the new submission
+GET {{baseUrl}}/api/submissions/{{newId}}
+
+> {%
+    client.test("Status is 200", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+    });
+    client.test("Same id", function () {
+        client.assert(response.body.id === Number(client.global.get("newId")), "Different id");
+    });
+    client.test("Same title", function () {
+        client.assert(response.body.assignment_title === "Creative Exam", "Got: " + response.body.assignment_title);
+    });
+%}
+
+### 6. Replace the submission (PUT)
+PUT {{baseUrl}}/api/submissions/{{newId}}
+Content-Type: application/json
+
+{
+  "student_name": "HTTP Client Student",
+  "assignment_title": "Creative Exam (final)",
+  "content": "https://github.com/student/lms-project-final"
+}
+
+> {%
+    client.test("Status is 200", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+    });
+    client.test("Title changed", function () {
+        client.assert(response.body.assignment_title === "Creative Exam (final)", "Got: " + response.body.assignment_title);
+    });
+    client.test("Content changed", function () {
+        client.assert(response.body.content === "https://github.com/student/lms-project-final", "Got: " + response.body.content);
+    });
+%}
+
+### 7. Change only the content (PATCH)
+PATCH {{baseUrl}}/api/submissions/{{newId}}
+Content-Type: application/json
+
+{
+  "content": "Final version with the report"
+}
+
+> {%
+    client.test("Status is 200", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+    });
+    client.test("Content changed", function () {
+        client.assert(response.body.content === "Final version with the report", "Got: " + response.body.content);
+    });
+    client.test("Title kept", function () {
+        client.assert(response.body.assignment_title === "Creative Exam (final)", "Got: " + response.body.assignment_title);
+    });
+    client.test("Still not graded", function () {
+        client.assert(response.body.status === "SUBMITTED", "Got: " + response.body.status);
+    });
+%}
+
+### 8. Grade the submission (PATCH)
+PATCH {{baseUrl}}/api/submissions/{{newId}}
+Content-Type: application/json
+
+{
+  "grade": 87
+}
+
+> {%
+    client.test("Status is 200", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+    });
+    client.test("Grade is 87", function () {
+        client.assert(response.body.grade === 87, "Got: " + response.body.grade);
+    });
+    client.test("Status became GRADED", function () {
+        client.assert(response.body.status === "GRADED", "Got: " + response.body.status);
+    });
+%}
+
+### 9. Edit a graded submission (PUT) is rejected
+PUT {{baseUrl}}/api/submissions/{{newId}}
+Content-Type: application/json
+
+{
+  "student_name": "Someone",
+  "assignment_title": "Other",
+  "content": "Other"
+}
+
+> {%
+    client.test("Status is 409", function () {
+        client.assert(response.status === 409, "Expected 409, got " + response.status);
+    });
+%}
+
+### 10. Edit content of a graded submission (PATCH) is rejected
+PATCH {{baseUrl}}/api/submissions/{{newId}}
+Content-Type: application/json
+
+{
+  "content": "Changed after grading"
+}
+
+> {%
+    client.test("Status is 409", function () {
+        client.assert(response.status === 409, "Expected 409, got " + response.status);
+    });
+%}
+
+### 11. Regrade the submission
+PATCH {{baseUrl}}/api/submissions/{{newId}}
+Content-Type: application/json
+
+{
+  "grade": 90
+}
+
+> {%
+    client.test("Status is 200", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+    });
+    client.test("Grade is 90", function () {
+        client.assert(response.body.grade === 90, "Got: " + response.body.grade);
+    });
+    client.test("Content was not changed by the rejected requests", function () {
+        client.assert(response.body.content === "Final version with the report", "Got: " + response.body.content);
+    });
+%}
+
+### 12. Delete the submission
+DELETE {{baseUrl}}/api/submissions/{{newId}}
+
+> {%
+    client.test("Status is 204", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### 13. Get the deleted submission
+GET {{baseUrl}}/api/submissions/{{newId}}
+
+> {%
+    client.test("Status is 404", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+    });
+%}
+
+### 14. Delete it again
+DELETE {{baseUrl}}/api/submissions/{{newId}}
+
+> {%
+    client.test("Status is 404", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+    });
+%}
+
+### 15. Create without student_name
+POST {{baseUrl}}/api/submissions
+Content-Type: application/json
+
+{
+  "assignment_title": "Lab",
+  "content": "Answer"
+}
+
+> {%
+    client.test("Status is 400", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+    });
+%}
+
+### 16. Create with empty content
+POST {{baseUrl}}/api/submissions
+Content-Type: application/json
+
+{
+  "student_name": "A",
+  "assignment_title": "Lab",
+  "content": "   "
+}
+
+> {%
+    client.test("Status is 400", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+    });
+%}
+
+### 17. Create with a too long title (151 characters)
+POST {{baseUrl}}/api/submissions
+Content-Type: application/json
+
+{
+  "student_name": "A",
+  "assignment_title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "content": "Answer"
+}
+
+> {%
+    client.test("Status is 400", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+    });
+%}
+
+### 18. Send invalid JSON
+POST {{baseUrl}}/api/submissions
+Content-Type: application/json
+
+{"student_name": "A",
+
+> {%
+    client.test("Status is 400", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+    });
+    client.test("Error says Invalid JSON", function () {
+        client.assert(response.body.error === "Invalid JSON", "Got: " + response.body.error);
+    });
+%}
+
+### 19. Grade above 100
+PATCH {{baseUrl}}/api/submissions/2
+Content-Type: application/json
+
+{
+  "grade": 150
+}
+
+> {%
+    client.test("Status is 400", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+    });
+%}
+
+### 20. Grade that is not a number
+PATCH {{baseUrl}}/api/submissions/2
+Content-Type: application/json
+
+{
+  "grade": "A"
+}
+
+> {%
+    client.test("Status is 400", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+    });
+%}
+
+### 21. PATCH without fields
+PATCH {{baseUrl}}/api/submissions/2
+Content-Type: application/json
+
+{}
+
+> {%
+    client.test("Status is 400", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+    });
+%}
+
+### 22. Get with a non-numeric id
+GET {{baseUrl}}/api/submissions/abc
+
+> {%
+    client.test("Status is 404", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+    });
+%}
+
+### 23. Replace a submission that does not exist
+PUT {{baseUrl}}/api/submissions/999999
+Content-Type: application/json
+
+{
+  "student_name": "A",
+  "assignment_title": "Lab",
+  "content": "Answer"
+}
+
+> {%
+    client.test("Status is 404", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+    });
+%}
+
+### 24. Grade a submission that does not exist
+PATCH {{baseUrl}}/api/submissions/999999
+Content-Type: application/json
+
+{
+  "grade": 50
+}
+
+> {%
+    client.test("Status is 404", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+    });
+%}
+
+### 25. Unknown API route
+GET {{baseUrl}}/api/unknown
+
+> {%
+    client.test("Status is 404", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+    });
+%}

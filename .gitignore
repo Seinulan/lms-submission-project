@@ -1,0 +1,7 @@
+node_modules/
+.env
+java-app/database.properties
+target/
+.idea/
+.vscode/
+*.iml

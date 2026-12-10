@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LMS Submissions</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>LMS Submissions</h1>
+    <p>Submit work, edit it before grading, grade it and delete it.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2 id="form-title">Submit work</h2>
+      <form id="submission-form">
+        <div class="fields">
+          <label>Student name
+            <input id="student-name" maxlength="100" required>
+          </label>
+          <label>Assignment title
+            <input id="assignment-title" maxlength="150" required>
+          </label>
+        </div>
+        <label>Content (answer text or link)
+          <textarea id="content" rows="3" maxlength="5000" required></textarea>
+        </label>
+        <div class="form-actions">
+          <button type="submit" id="form-submit">Submit</button>
+          <button type="button" id="form-cancel" class="secondary" hidden>Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <p id="message" role="status">Loading...</p>
+
+    <section class="card">
+      <div class="toolbar">
+        <h2>Submissions</h2>
+        <label class="inline">Status
+          <select id="status-filter">
+            <option value="">All</option>
+            <option value="SUBMITTED">Submitted</option>
+            <option value="GRADED">Graded</option>
+          </select>
+        </label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Student</th>
+              <th>Assignment</th>
+              <th>Content</th>
+              <th>Submitted</th>
+              <th>Status</th>
+              <th>Grade</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="submission-list"></tbody>
+        </table>
+      </div>
+      <p id="empty" hidden>No submissions found.</p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
